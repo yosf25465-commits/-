@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>حارس الفانوس — YXF</title>
+  <meta name="description" content="لعبة حارس الفانوس من تطوير يوسف YXF — اجمع الجمرات وتفادَ الظلال البنفسجية مباشرة في المتصفح.">
+  <meta name="author" content="يوسف — YXF">
+  <meta name="theme-color" content="#0e1520">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="حارس الفانوس">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+  <style>
+    :root{
+      --bg:#0e1520;
+      --panel:#16202e;
+      --fg:#f3e9d2;
+      --muted:#9aa7b8;
+      --ember:#ffb347;
+      --flame:#ff8a3d;
+      --shadow:#7a5fb0;
+      --danger:#ff6b5e;
+      --font:"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+      color-scheme:dark;
+      box-sizing:border-box;
+      padding-top:env(safe-area-inset-top,0px);
+      padding-bottom:env(safe-area-inset-bottom,0px);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);
+      padding-block:16px;
+      padding-left:max(16px,env(safe-area-inset-left,0px));
+      padding-right:max(16px,env(safe-area-inset-right,0px));
+      display:flex;flex-direction:column;align-items:center;gap:12px;
+      user-select:none;-webkit-user-select:none;
+    }
+    h1{margin:0;font-size:1.6rem;font-weight:700;text-wrap:balance}
+    .brand-sub{margin:0;color:var(--ember);font-size:.9rem;font-weight:700}
+    .hud{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:1rem;font-variant-numeric:tabular-nums}
+    .hud b{color:var(--ember);font-weight:700}
+    .lives{display:flex;gap:6px}
+    .life{width:14px;height:14px;border-radius:50%;background:var(--flame);transition:opacity .2s,transform .2s}
+    .life.off{opacity:.18;transform:scale(.7)}
+    .stage{position:relative;width:100%;max-width:420px;aspect-ratio:3/4;background:var(--panel);border:1px solid #243247;border-radius:12px;overflow:hidden;min-width:0}
+    canvas{display:block;width:100%;height:100%;touch-action:none}
+    .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:rgba(14,21,32,.82)}
+    .overlay[hidden]{display:none!important}
+    .overlay h2{margin:0;font-size:1.5rem;text-wrap:balance}
+    .overlay p{margin:0;color:var(--muted);max-width:30ch;line-height:1.7}
+    button{font:inherit;font-weight:700;background:var(--ember);color:#2a1a05;border:0;border-radius:8px;padding:10px 28px;cursor:pointer}
+    button:hover{background:#ffc36b}
+    button:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+    .hint,.credit{color:var(--muted);font-size:.85rem;text-align:center;max-width:420px}
+    .credit b{color:var(--fg);font-weight:700}
+  </style>
+</head>
+<body>
+
+<h1>حارس الفانوس</h1>
+<div class="brand-sub" dir="rtl">نسخة يوسف • YXF</div>
+<div class="hud" dir="rtl">
+  <span>النقاط: <b id="score">0</b></span>
+  <span>الأفضل: <b id="best">0</b></span>
+  <span class="lives" id="lives" aria-label="المحاولات المتبقية"><i class="life"></i><i class="life"></i><i class="life"></i></span>
+</div>
+<div class="stage">
+  <canvas id="cv" width="360" height="480" role="img" aria-label="ساحة اللعبة"></canvas>
+  <div class="overlay" id="ov" dir="rtl">
+    <h2 id="ovTitle">حارس الفانوس</h2>
+    <p id="ovText">اجمع الجمرات المتطايرة وتفادَ الظلال البنفسجية. كل ما زادت نقاطك زادت السرعة.</p>
+    <button id="go" type="button">ابدأ اللعب</button>
+  </div>
+</div>
+<div class="hint" dir="rtl">حرّك الحارس بإصبعك أو بالماوس، أو بأسهم الكيبورد (يمين ويسار) أو حرفي A و D.</div>
+<div class="credit" dir="rtl">تطوير ونشر: <b>يوسف — YXF</b></div>
+
+<script>
+(function(){
+  var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+  var W=360,H=480;
+  var elScore=document.getElementById('score'),elBest=document.getElementById('best');
+  var lifeEls=document.querySelectorAll('.life');
+  var ov=document.getElementById('ov'),ovTitle=document.getElementById('ovTitle'),ovText=document.getElementById('ovText'),go=document.getElementById('go');
+  var STORAGE_KEY='yxf-lantern-warden-best';
+  var best=0;
+  try{best=parseInt(localStorage.getItem(STORAGE_KEY)||'0',10)||0}catch(e){}
+  elBest.textContent=best;
+
+  var running=false,score=0,lives=3,items=[],parts=[],spawn=0,px=W/2,tx=W/2,last=0,hurt=0,t=0;
+  var keys={};
+  var PY=H-78;
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function setLives(){for(var i=0;i<lifeEls.length;i++){lifeEls[i].className='life'+(i<lives?'':' off')}}
+
+  function start(){
+    running=true;score=0;lives=3;items=[];parts=[];spawn=0.4;px=tx=W/2;hurt=0;
+    elScore.textContent=0;setLives();ov.hidden=true;last=performance.now();
+    requestAnimationFrame(loop);
+  }
+  function over(){
+    running=false;
+    if(score>best){best=score;elBest.textContent=best;try{localStorage.setItem(STORAGE_KEY,String(best))}catch(e){}ovTitle.textContent='رقم قياسي جديد!'}
+    else ovTitle.textContent='انطفأ الفانوس';
+    ovText.textContent='جمعت '+score+' جمرة. جرّب مرة ثانية وحاول تتفوق على نفسك.';
+    go.textContent='العب من جديد';ov.hidden=false;go.focus();
+  }
+
+  function burst(x,y,col,n){
+    for(var i=0;i<n;i++){
+      var a=Math.random()*Math.PI*2,s=40+Math.random()*120;
+      parts.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,l:0.5+Math.random()*0.3,c:col});
+    }
+  }
+
+  function update(dt){
+    t+=dt;
+    var sp=260;
+    if(keys.left)tx-=sp*dt;
+    if(keys.right)tx+=sp*dt;
+    tx=Math.max(26,Math.min(W-26,tx));
+    px+=(tx-px)*Math.min(1,dt*14);
+    if(hurt>0)hurt-=dt;
+
+    spawn-=dt;
+    if(spawn<=0){
+      spawn=Math.max(0.32,0.95-score*0.012);
+      var shadow=Math.random()<Math.min(0.45,0.2+score*0.006);
+      items.push({x:24+Math.random()*(W-48),y:-20,v:Math.min(380,115+score*2.6+Math.random()*45),s:shadow,r:shadow?17:10,w:Math.random()*6});
+    }
+    for(var i=items.length-1;i>=0;i--){
+      var it=items[i];
+      it.y+=it.v*dt;
+      if(it.y>PY-44&&it.y<PY+20&&Math.abs(it.x-px)<(it.r+24)){
+        if(it.s){
+          if(hurt<=0){lives--;hurt=0.9;setLives();burst(it.x,it.y,'#7a5fb0',16)}
+          items.splice(i,1);
+          if(lives<=0){over();return}
+        }else{
+          score++;elScore.textContent=score;burst(it.x,it.y,'#ffb347',10);items.splice(i,1);
+        }
+      }else if(it.y>H+30){items.splice(i,1)}
+    }
+    for(var j=parts.length-1;j>=0;j--){
+      var p=parts[j];p.l-=dt;if(p.l<=0){parts.splice(j,1);continue}
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;
+    }
+  }
+
+  function drawPlayer(){
+    var x=px,y=PY;
+    var g=ctx.createRadialGradient(x,y-36,4,x,y-36,95);
+    g.addColorStop(0,'rgba(255,211,107,0.38)');g.addColorStop(1,'rgba(255,211,107,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y-36,95,0,7);ctx.fill();
+    if(hurt>0&&Math.floor(hurt*14)%2===0)ctx.globalAlpha=0.4;
+    ctx.fillStyle='#2f4a6b';
+    ctx.beginPath();ctx.moveTo(x,y-18);ctx.bezierCurveTo(x-30,y-8,x-40,y+30,x-44,y+54);ctx.lineTo(x+44,y+54);ctx.bezierCurveTo(x+40,y+30,x+30,y-8,x,y-18);ctx.fill();
+    ctx.fillStyle='#1f3350';
+    ctx.beginPath();ctx.moveTo(x,y+2);ctx.bezierCurveTo(x-12,y+14,x-16,y+36,x-18,y+54);ctx.lineTo(x+18,y+54);ctx.bezierCurveTo(x+16,y+36,x+12,y+14,x,y+2);ctx.fill();
+    ctx.fillStyle='#243a57';
+    ctx.beginPath();ctx.moveTo(x-22,y-14);ctx.bezierCurveTo(x-30,y-52,x-16,y-72,x,y-74);ctx.bezierCurveTo(x+16,y-72,x+30,y-52,x+22,y-14);ctx.fill();
+    ctx.fillStyle='#8a5a1e';
+    ctx.beginPath();ctx.moveTo(x-22,y-50);ctx.lineTo(x,y-68);ctx.lineTo(x+22,y-50);ctx.fill();
+    ctx.fillStyle='#c8923a';ctx.beginPath();ctx.roundRect?ctx.roundRect(x-18,y-52,36,40,4):ctx.rect(x-18,y-52,36,40);ctx.fill();
+    ctx.fillStyle='#ffd36b';ctx.fillRect(x-13,y-47,26,30);
+    var fl=reduce?0:Math.sin(t*14)*2;
+    ctx.fillStyle='#ff8a3d';
+    ctx.beginPath();ctx.moveTo(x,y-20);ctx.bezierCurveTo(x-9,y-26,x-7,y-34,x+fl*0.4,y-42-fl);ctx.bezierCurveTo(x+7,y-34,x+9,y-26,x,y-20);ctx.fill();
+    ctx.fillStyle='#fff0b3';
+    ctx.beginPath();ctx.moveTo(x,y-21);ctx.bezierCurveTo(x-4,y-25,x-3,y-30,x,y-34);ctx.bezierCurveTo(x+3,y-30,x+4,y-25,x,y-21);ctx.fill();
+    ctx.fillStyle='#8a5a1e';ctx.fillRect(x-33,y-12,18,9);ctx.fillRect(x+15,y-12,18,9);
+    ctx.fillStyle='#e6b84f';ctx.beginPath();ctx.arc(x,y+22,5,0,7);ctx.fill();
+    ctx.globalAlpha=1;
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#16202e';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#0b121b';ctx.beginPath();ctx.ellipse(px,PY+56,50,8,0,0,7);ctx.fill();
+    for(var i=0;i<items.length;i++){
+      var it=items[i];
+      if(it.s){
+        ctx.fillStyle='#3b2a5c';ctx.strokeStyle='#7a5fb0';ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(it.x,it.y,it.r,0,7);ctx.fill();ctx.stroke();
+        var wob=Math.sin(t*8+it.w)*3;
+        ctx.beginPath();ctx.moveTo(it.x-it.r+3,it.y+6);ctx.lineTo(it.x-8,it.y-it.r-8+wob);ctx.lineTo(it.x,it.y-it.r+2);ctx.lineTo(it.x+8,it.y-it.r-8-wob);ctx.lineTo(it.x+it.r-3,it.y+6);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#e9dcff';
+        ctx.beginPath();ctx.arc(it.x-6,it.y-2,3,0,7);ctx.arc(it.x+6,it.y-2,3,0,7);ctx.fill();
+      }else{
+        var g=ctx.createRadialGradient(it.x,it.y,1,it.x,it.y,it.r*2.4);
+        g.addColorStop(0,'rgba(255,179,71,0.55)');g.addColorStop(1,'rgba(255,179,71,0)');
+        ctx.fillStyle=g;ctx.beginPath();ctx.arc(it.x,it.y,it.r*2.4,0,7);ctx.fill();
+        ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(it.x,it.y,it.r*0.62,0,7);ctx.fill();
+        ctx.fillStyle='#fff0b3';ctx.beginPath();ctx.arc(it.x,it.y,it.r*0.28,0,7);ctx.fill();
+      }
+    }
+    drawPlayer();
+    for(var j=0;j<parts.length;j++){
+      var p=parts[j];ctx.globalAlpha=Math.max(0,p.l*1.6);ctx.fillStyle=p.c;
+      ctx.fillRect(p.x-2,p.y-2,4,4);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  function loop(now){
+    if(!running)return;
+    var dt=Math.min(0.05,(now-last)/1000);last=now;
+    update(dt);
+    if(running){draw();requestAnimationFrame(loop)}
+  }
+
+  function pointerX(e){
+    var r=cv.getBoundingClientRect();
+    tx=(e.clientX-r.left)/r.width*W;
+  }
+  cv.addEventListener('pointermove',function(e){pointerX(e)});
+  cv.addEventListener('pointerdown',function(e){pointerX(e)});
+  window.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A'){keys.left=true;e.preventDefault()}
+    if(e.key==='ArrowRight'||e.key==='d'||e.key==='D'){keys.right=true;e.preventDefault()}
+  });
+  window.addEventListener('keyup',function(e){
+    if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;
+    if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false;
+  });
+  go.addEventListener('click',start);
+
+  draw();
+
+  // تسجيل Service Worker للعمل بدون إنترنت
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('./service-worker.js').catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>

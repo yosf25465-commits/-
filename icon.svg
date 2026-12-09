@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#ffd36b" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#0e1520" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0e1520"/>
+  <circle cx="256" cy="245" r="210" fill="url(#glow)"/>
+  <!-- Hood / Cloak silhouette -->
+  <path d="M140 430 C155 330, 195 290, 256 290 C317 290, 357 330, 372 430 Z" fill="#2f4a6b"/>
+  <path d="M195 430 C205 360, 225 330, 256 330 C287 330, 307 360, 317 430 Z" fill="#1f3350"/>
+  <!-- Lantern Roof -->
+  <polygon points="180,175 256,115 332,175" fill="#8a5a1e"/>
+  <circle cx="256" cy="105" r="14" fill="none" stroke="#c8923a" stroke-width="10"/>
+  <!-- Lantern Frame -->
+  <rect x="192" y="175" width="128" height="135" rx="14" fill="#c8923a"/>
+  <!-- Lantern Glass -->
+  <rect x="208" y="191" width="96" height="103" rx="8" fill="#ffd36b"/>
+  <!-- Flame -->
+  <path d="M256 280 C228 260, 234 232, 256 205 C278 232, 284 260, 256 280 Z" fill="#ff8a3d"/>
+  <path d="M256 276 C243 263, 246 246, 256 232 C266 246, 269 263, 256 276 Z" fill="#fff0b3"/>
+  <!-- Lantern Base -->
+  <rect x="182" y="306" width="148" height="18" rx="6" fill="#8a5a1e"/>
+</svg>

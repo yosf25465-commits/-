@@ -1,0 +1,21 @@
+{
+  "name": "حارس الفانوس — YXF",
+  "short_name": "حارس الفانوس",
+  "description": "لعبة حارس الفانوس من تطوير يوسف YXF — اجمع الجمرات وتفادَ الظلال البنفسجية بدون إنترنت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1520",
+  "theme_color": "#0e1520",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
